@@ -87,6 +87,7 @@ bool DebugDumpView::debug_dump_func() {
     pmem_dump_file.write_line("encoder_dial_sensitivity: " + to_string_dec_uint(encoder_dial_sensitivity()));
     pmem_dump_file.write_line("encoder_rate_multiplier: " + to_string_dec_uint(encoder_rate_multiplier()));
     pmem_dump_file.write_line("encoder_dial_direction: " + to_string_dec_uint(encoder_dial_direction()));  // 0 = normal, 1 = reverse
+    pmem_dump_file.write_line("on_screen_dpad: " + to_string_dec_uint(on_screen_dpad()));
     pmem_dump_file.write_line("config_mode_storage: 0x" + to_string_hex(config_mode_storage_direct(), 8));
     pmem_dump_file.write_line("dst_config: 0x" + to_string_hex((uint32_t)config_dst().v, 8));
     pmem_dump_file.write_line("menu_color: 0x" + to_string_hex(menu_color().v, 4));

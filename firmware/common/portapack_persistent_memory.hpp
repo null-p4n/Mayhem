@@ -382,6 +382,8 @@ void set_battery_replaceable(bool v);
 bool battery_replaceable();
 void set_chord_gestures(bool v);
 bool chord_gestures();
+void set_on_screen_dpad(bool v);
+bool on_screen_dpad();
 
 size_t data_size();
 
