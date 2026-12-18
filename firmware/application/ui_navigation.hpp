@@ -469,6 +469,35 @@ class AppSearchResultsView : public BtnGridView {
     void on_populate() override;
 };
 
+/* Touch d-pad overlay for devices with a broken physical d-pad. It sends the
+ * same key events as the physical d-pad to the focused widget. */
+class OnScreenDpad : public Widget {
+   public:
+    OnScreenDpad();
+
+    void paint(Painter& painter) override;
+    bool on_touch(const TouchEvent event) override;
+
+   private:
+    static constexpr Dim cell = 24;
+    static constexpr Dim total = cell * 3;
+    static constexpr Dim margin = 4;
+
+    enum class Button : uint8_t {
+        None = 0,
+        Up,
+        Down,
+        Left,
+        Right,
+        Select,
+    };
+
+    Button button_at(const Point point) const;
+    void dispatch(const Button button);
+
+    Button active_{Button::None};
+};
+
 class SystemView : public View {
    public:
     SystemView(
@@ -490,6 +519,7 @@ class SystemView : public View {
     SystemStatusView status_view{navigation_view};
     InformationView info_view{navigation_view};
     NotificationView notification_view{navigation_view};
+    OnScreenDpad on_screen_dpad{};
     std::unique_ptr<DfuMenu> overlay{nullptr};
     std::unique_ptr<DfuMenu2> overlay2{nullptr};
     Context& context_;

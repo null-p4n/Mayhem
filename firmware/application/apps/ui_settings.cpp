@@ -364,6 +364,7 @@ SetUIView::SetUIView(NavigationView& nav) {
                   &toggle_clock,
                   &toggle_mute,
                   &toggle_sd_card,
+                  &checkbox_on_screen_dpad,
                   &button_save,
                   &button_cancel});
 
@@ -379,6 +380,7 @@ SetUIView::SetUIView(NavigationView& nav) {
     checkbox_disable_touchscreen.set_value(pmem::disable_touchscreen());
     checkbox_showclock.set_value(!pmem::hide_clock());
     checkbox_guireturnflag.set_value(pmem::show_gui_return_icon());
+    checkbox_on_screen_dpad.set_value(pmem::on_screen_dpad());
 
     const auto backlight_config = pmem::config_backlight_timer();
     checkbox_bloff.set_value(backlight_config.timeout_enabled());
@@ -429,6 +431,7 @@ SetUIView::SetUIView(NavigationView& nav) {
         pmem::set_ui_hide_battery_icon(!toggle_battery_icon.value());
         pmem::set_ui_hide_numeric_battery(!toggle_battery_text.value());
         pmem::set_ui_hide_sd_card(!toggle_sd_card.value());
+        pmem::set_on_screen_dpad(checkbox_on_screen_dpad.value());
         send_system_refresh();
 
         nav.pop();
