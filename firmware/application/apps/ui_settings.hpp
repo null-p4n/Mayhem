@@ -408,6 +408,11 @@ class SetUIView : public View {
         {21 * 8, 12 * 16 + 2, 16, 16},
         &bitmap_sd_card_ok};
 
+    Checkbox checkbox_on_screen_dpad{
+        {3 * 8, 14 * 16},
+        20,
+        "On-screen D-pad"};
+
     Button button_save{
         {UI_POS_X_CENTER(12) - UI_POS_WIDTH(8), UI_POS_Y_BOTTOM(4), UI_POS_WIDTH(12), UI_POS_HEIGHT(2)},
         "Save"};
