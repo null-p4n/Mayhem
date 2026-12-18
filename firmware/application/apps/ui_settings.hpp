@@ -409,7 +409,7 @@ class SetUIView : public View {
         &bitmap_sd_card_ok};
 
     Checkbox checkbox_on_screen_dpad{
-        {3 * 8, 14 * 16},
+        {UI_POS_X(3), UI_POS_Y(14)},
         20,
         "On-screen D-pad"};
 

@@ -1310,7 +1310,11 @@ void SystemView::toggle_overlay() {
 
 void SystemView::paint_overlay() {
     // Follow the setting, so it can be toggled from Settings without a reboot.
-    on_screen_dpad.hidden(!pmem::on_screen_dpad());
+    const bool show_dpad = pmem::on_screen_dpad();
+    if (on_screen_dpad.hidden() == show_dpad) {
+        on_screen_dpad.hidden(!show_dpad);
+        set_dirty();
+    }
 
     // Static variable to store the timestamp of the last update
     static systime_t last_update_time = 0;
@@ -1401,7 +1405,6 @@ void SplashScreenView::paint(Painter&) {
     std::filesystem::path path{};
     get_random_splash_file(path);
     if (portapack::display.draw_bmp_from_sdcard_file({0, 0}, path)) return;
-
     portapack::display.draw_bitmap({screen_width / 2 - ((bitmap_titlebar_image.size.width() * 3) / 2),
                                     screen_height / 2},
                                    bitmap_titlebar_image.size,

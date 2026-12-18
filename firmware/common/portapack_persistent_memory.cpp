@@ -230,7 +230,7 @@ struct data_t {
     // Encoder rotation rate multiplier for larger increments when rotated rapidly
     uint16_t encoder_rate_multiplier : 4;
 
-    uint16_t on_screen_dpad : 1;  // touch d-pad overlay for broken hardware keys
+    uint16_t hide_on_screen_dpad : 1;  // inverted: touch d-pad is shown by default
     uint16_t UNUSED : 3;
 
     // Headphone volume in centibels.
@@ -301,7 +301,7 @@ struct data_t {
           encoder_dial_sensitivity(DIAL_SENSITIVITY_NORMAL),
           UNUSED_5(0),
           encoder_rate_multiplier(1),
-          on_screen_dpad(false),
+          hide_on_screen_dpad(false),
           UNUSED(0),
 
           headphone_volume_cb(-600),
@@ -1243,10 +1243,10 @@ bool chord_gestures() {
 }
 
 void set_on_screen_dpad(bool v) {
-    data->on_screen_dpad = v;
+    data->hide_on_screen_dpad = !v;
 }
 bool on_screen_dpad() {
-    return data->on_screen_dpad;
+    return !data->hide_on_screen_dpad;
 }
 
 uint32_t battery_cap_mah() {
