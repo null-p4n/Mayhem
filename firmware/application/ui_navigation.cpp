@@ -1076,6 +1076,139 @@ void SystemMenuView::on_populate() {
     add_item({"HackRF", Theme::getInstance()->fg_cyan->foreground, &bitmap_icon_hackrf, [this]() { hackrf_mode(nav_); }});
 }
 
+/* OnScreenDpad **********************************************************/
+
+OnScreenDpad::OnScreenDpad()
+    : Widget{{static_cast<Coord>(screen_width - total - margin),
+              static_cast<Coord>(screen_height - total - margin),
+              total,
+              total}} {
+    set_focusable(false);
+}
+
+OnScreenDpad::Button OnScreenDpad::button_at(const Point point) const {
+    const auto p = point - screen_rect().location();
+    if (p.x() < 0 || p.y() < 0 || p.x() >= total || p.y() >= total)
+        return Button::None;
+
+    const int col = p.x() / cell;
+    const int row = p.y() / cell;
+    if (row == 0 && col == 1) return Button::Up;
+    if (row == 1 && col == 0) return Button::Left;
+    if (row == 1 && col == 1) return Button::Select;
+    if (row == 1 && col == 2) return Button::Right;
+    if (row == 2 && col == 1) return Button::Down;
+    return Button::None;
+}
+
+void OnScreenDpad::paint(Painter& painter) {
+    const auto rect = screen_rect();
+    const Color bg = Theme::getInstance()->bg_dark->background;
+    const Color fg = Theme::getInstance()->fg_light->foreground;
+    const Color edge = Theme::getInstance()->bg_light->background;
+
+    painter.fill_rectangle(rect, bg);
+    painter.draw_rectangle(rect, edge);
+
+    const auto draw_button = [&](const int col, const int row, const Button button) {
+        const Rect r{rect.left() + col * cell, rect.top() + row * cell, cell, cell};
+        const bool active = (active_ == button);
+        const Color fill = active ? Theme::getInstance()->fg_cyan->foreground : Theme::getInstance()->bg_medium->background;
+        const Color ink = active ? Theme::getInstance()->bg_darkest->background : fg;
+
+        painter.fill_rectangle({r.left() + 1, r.top() + 1, cell - 2, cell - 2}, fill);
+        painter.draw_rectangle(r, edge);
+
+        const int cx = r.left() + cell / 2;
+        const int cy = r.top() + cell / 2;
+        switch (button) {
+            case Button::Up:
+                for (int i = 0; i < 5; i++)
+                    painter.fill_rectangle({cx - i, r.top() + 5 + i, 2 * i + 1, 1}, ink);
+                painter.fill_rectangle({cx - 1, r.top() + 10, 3, 7}, ink);
+                break;
+            case Button::Down:
+                for (int i = 0; i < 5; i++)
+                    painter.fill_rectangle({cx - i, r.top() + 18 - i, 2 * i + 1, 1}, ink);
+                painter.fill_rectangle({cx - 1, r.top() + 6, 3, 7}, ink);
+                break;
+            case Button::Left:
+                for (int i = 0; i < 5; i++)
+                    painter.fill_rectangle({r.left() + 5 + i, cy - i, 1, 2 * i + 1}, ink);
+                painter.fill_rectangle({r.left() + 10, cy - 1, 7, 3}, ink);
+                break;
+            case Button::Right:
+                for (int i = 0; i < 5; i++)
+                    painter.fill_rectangle({r.left() + 18 - i, cy - i, 1, 2 * i + 1}, ink);
+                painter.fill_rectangle({r.left() + 7, cy - 1, 7, 3}, ink);
+                break;
+            case Button::Select:
+                painter.draw_rectangle({cx - 5, cy - 5, 10, 10}, ink);
+                painter.fill_rectangle({cx - 2, cy - 2, 4, 4}, ink);
+                break;
+            default:
+                break;
+        }
+    };
+
+    draw_button(1, 0, Button::Up);
+    draw_button(0, 1, Button::Left);
+    draw_button(1, 1, Button::Select);
+    draw_button(2, 1, Button::Right);
+    draw_button(1, 2, Button::Down);
+}
+
+bool OnScreenDpad::on_touch(const TouchEvent event) {
+    switch (event.type) {
+        case TouchEvent::Type::Start: {
+            active_ = button_at(event.point);
+            set_dirty();
+            return true;
+        }
+        case TouchEvent::Type::Move: {
+            const auto button = button_at(event.point);
+            if (button != active_) {
+                active_ = button;
+                set_dirty();
+            }
+            return true;
+        }
+        case TouchEvent::Type::End: {
+            const auto button = button_at(event.point);
+            if (button != Button::None && button == active_)
+                dispatch(active_);
+            active_ = Button::None;
+            set_dirty();
+            return true;
+        }
+    }
+    return true;
+}
+
+void OnScreenDpad::dispatch(const Button button) {
+    KeyEvent key = KeyEvent::Select;
+    switch (button) {
+        case Button::Up: key = KeyEvent::Up; break;
+        case Button::Down: key = KeyEvent::Down; break;
+        case Button::Left: key = KeyEvent::Left; break;
+        case Button::Right: key = KeyEvent::Right; break;
+        case Button::Select: key = KeyEvent::Select; break;
+        default: return;
+    }
+
+    auto& focus = context().focus_manager();
+    auto target = focus.focus_widget();
+    while (target && !target->on_key(key))
+        target = target->parent();
+    if (target)
+        return;
+
+    Widget* top = this;
+    while (top->parent())
+        top = top->parent();
+    focus.update(top, key);
+}
+
 /* SystemView ************************************************************/
 
 SystemView::SystemView(
@@ -1125,6 +1258,9 @@ SystemView::SystemView(
 
     add_child(&notification_view);
 
+    add_child(&on_screen_dpad);
+    on_screen_dpad.hidden(!pmem::on_screen_dpad());
+
     if (pmem::config_splash()) {
         navigation_view.push<SplashScreenView>();
     }
@@ -1173,6 +1309,9 @@ void SystemView::toggle_overlay() {
 }
 
 void SystemView::paint_overlay() {
+    // Follow the setting, so it can be toggled from Settings without a reboot.
+    on_screen_dpad.hidden(!pmem::on_screen_dpad());
+
     // Static variable to store the timestamp of the last update
     static systime_t last_update_time = 0;
 
@@ -1262,6 +1401,7 @@ void SplashScreenView::paint(Painter&) {
     std::filesystem::path path{};
     get_random_splash_file(path);
     if (portapack::display.draw_bmp_from_sdcard_file({0, 0}, path)) return;
+
     portapack::display.draw_bitmap({screen_width / 2 - ((bitmap_titlebar_image.size.width() * 3) / 2),
                                     screen_height / 2},
                                    bitmap_titlebar_image.size,
