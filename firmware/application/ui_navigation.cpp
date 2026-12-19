@@ -1174,8 +1174,9 @@ bool OnScreenDpad::on_touch(const TouchEvent event) {
             return true;
         }
         case TouchEvent::Type::End: {
-            const auto button = button_at(event.point);
-            if (button != Button::None && button == active_)
+            // The touch driver resets its filter before the End event,
+            // so event.point is not valid here. Use the button from Start/Move.
+            if (active_ != Button::None)
                 dispatch(active_);
             active_ = Button::None;
             set_dirty();
@@ -1244,6 +1245,9 @@ SystemView::SystemView(
             remove_child(&info_view);
         } else {
             add_child(&info_view);
+            // Keep the touch d-pad on top of the info bar for touch and paint.
+            remove_child(&on_screen_dpad);
+            add_child(&on_screen_dpad);
             info_view.refresh();
             i2cdev::I2CDevManager::set_autoscan_interval(3);  // turn on autoscan in sysmainv
         }
