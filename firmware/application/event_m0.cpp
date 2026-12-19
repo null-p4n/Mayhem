@@ -440,7 +440,12 @@ void EventDispatcher::handle_shell() {
         waiting_for_shellmode = false;
         shellmode_active = true;
         while (shellmode_active) {
-            chThdSleepMilliseconds(5);
+            // Keep sampling the touch panel while the screen stream holds the
+            // event loop. Otherwise touches arrive only once per screen frame
+            // and short taps never give the touch filter enough stable samples.
+            if (!EventDispatcher::display_sleep && chEvtGetAndClearEvents(EVT_MASK_TOUCH))
+                handle_touch();
+            chThdSleepMilliseconds(2);
         }
     }
 
