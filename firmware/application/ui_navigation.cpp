@@ -1079,39 +1079,51 @@ void SystemMenuView::on_populate() {
 /* OnScreenDpad **********************************************************/
 
 OnScreenDpad::OnScreenDpad()
-    : Widget{{static_cast<Coord>(screen_width - total - margin),
-              static_cast<Coord>(screen_height - total - margin),
-              total,
-              total}} {
+    : Widget{{static_cast<Coord>(screen_width - extent),
+              static_cast<Coord>(screen_height - extent),
+              extent,
+              extent}} {
     set_focusable(false);
 }
 
 OnScreenDpad::Button OnScreenDpad::button_at(const Point point) const {
     const auto p = point - screen_rect().location();
-    if (p.x() < 0 || p.y() < 0 || p.x() >= total || p.y() >= total)
-        return Button::None;
+    /* Map the whole touch area, including the margin and the four corner
+     * cells, to the nearest button. Finger touches are large and drift, so
+     * no dead zones: a touch just outside the drawn buttons still works. */
+    int x = p.x() - margin;
+    int y = p.y() - margin;
+    if (x < 0) x = 0;
+    if (y < 0) y = 0;
+    if (x >= total) x = total - 1;
+    if (y >= total) y = total - 1;
 
-    const int col = p.x() / cell;
-    const int row = p.y() / cell;
-    if (row == 0 && col == 1) return Button::Up;
-    if (row == 1 && col == 0) return Button::Left;
-    if (row == 1 && col == 1) return Button::Select;
-    if (row == 1 && col == 2) return Button::Right;
-    if (row == 2 && col == 1) return Button::Down;
-    return Button::None;
+    const int col = x / cell;
+    const int row = y / cell;
+    if (row == 1 && col == 1)
+        return Button::Select;
+
+    const int dx = x - total / 2;
+    const int dy = y - total / 2;
+    const int adx = dx < 0 ? -dx : dx;
+    const int ady = dy < 0 ? -dy : dy;
+    if (adx > ady)
+        return (dx < 0) ? Button::Left : Button::Right;
+    return (dy < 0) ? Button::Up : Button::Down;
 }
 
 void OnScreenDpad::paint(Painter& painter) {
     const auto rect = screen_rect();
+    const Rect pad{rect.left() + margin, rect.top() + margin, total, total};
     const Color bg = Theme::getInstance()->bg_dark->background;
     const Color fg = Theme::getInstance()->fg_light->foreground;
     const Color edge = Theme::getInstance()->bg_light->background;
 
-    painter.fill_rectangle(rect, bg);
-    painter.draw_rectangle(rect, edge);
+    painter.fill_rectangle(pad, bg);
+    painter.draw_rectangle(pad, edge);
 
     const auto draw_button = [&](const int col, const int row, const Button button) {
-        const Rect r{rect.left() + col * cell, rect.top() + row * cell, cell, cell};
+        const Rect r{pad.left() + col * cell, pad.top() + row * cell, cell, cell};
         const bool active = (active_ == button);
         const Color fill = active ? Theme::getInstance()->fg_cyan->foreground : Theme::getInstance()->bg_medium->background;
         const Color ink = active ? Theme::getInstance()->bg_darkest->background : fg;
@@ -1163,25 +1175,18 @@ bool OnScreenDpad::on_touch(const TouchEvent event) {
         case TouchEvent::Type::Start: {
             active_ = button_at(event.point);
             set_dirty();
-            return true;
-        }
-        case TouchEvent::Type::Move: {
-            const auto button = button_at(event.point);
-            if (button != active_) {
-                active_ = button;
-                set_dirty();
-            }
-            return true;
-        }
-        case TouchEvent::Type::End: {
-            // The touch driver resets its filter before the End event,
-            // so event.point is not valid here. Use the button from Start/Move.
             if (active_ != Button::None)
                 dispatch(active_);
+            return true;
+        }
+        case TouchEvent::Type::Move:
+            // Keep the button chosen at touch start. Finger drift while
+            // pressing or lifting must not change or cancel it.
+            return true;
+        case TouchEvent::Type::End:
             active_ = Button::None;
             set_dirty();
             return true;
-        }
     }
     return true;
 }

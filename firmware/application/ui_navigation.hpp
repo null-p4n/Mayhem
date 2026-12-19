@@ -479,9 +479,10 @@ class OnScreenDpad : public Widget {
     bool on_touch(const TouchEvent event) override;
 
    private:
-    static constexpr Dim cell = 24;
+    static constexpr Dim cell = 32;
     static constexpr Dim total = cell * 3;
-    static constexpr Dim margin = 4;
+    static constexpr Dim margin = 8;  // inset of the painted pad; the touch area also covers this margin
+    static constexpr Dim extent = total + 2 * margin;
 
     enum class Button : uint8_t {
         None = 0,
